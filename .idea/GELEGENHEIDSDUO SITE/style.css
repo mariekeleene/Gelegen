@@ -1,16 +1,22 @@
 
 :root {
-    --pixel-size: 10px;
-    --pixel-gap: 8px;
+    --pixel-width: 15px;
+    --pixel-height: 22px;
+    --pixel-gap: 16px;
 
-    --page-bg: #fbfaf6;
+    /* Donkere kerstnacht */
+    --page-bg: #020513;
 
-    --bulb-core: #fffdfd;
-    --bulb-mid: #ffdada;
-    --bulb-edge: #e98282;
-    --bulb-shadow: #a94747;
+    /* Uitgeschakelde pixels */
+    --bulb-off: #07132b;
+    --bulb-off-edge: #10254a;
 
-    --neon-green: #39ff14;
+    /* Lichtkleuren */
+    --red: #ff1028;
+    --yellow: #fff000;
+    --blue: #168bff;
+    --green: #39ff14;
+    --white: #ffffff;
 }
 
 * {
@@ -26,14 +32,24 @@ body {
 
 body {
     overflow: hidden;
-    background: var(--page-bg);
+    background:
+            radial-gradient(
+                    ellipse at center,
+                    #07132b 0%,
+                    #03091a 55%,
+                    #01030b 100%
+            );
+
     touch-action: none;
 }
 
 #pixel-grid {
     display: grid;
-    grid-template-columns: repeat(var(--columns), var(--pixel-size));
-    grid-auto-rows: var(--pixel-size);
+
+    grid-template-columns:
+        repeat(var(--columns), var(--pixel-width));
+
+    grid-auto-rows: var(--pixel-height);
 
     gap: var(--pixel-gap);
 
@@ -47,48 +63,197 @@ body {
     padding: 20px;
 }
 
-/* Normaal lampje */
+/* UITGESCHAKELDE PIXEL */
 
 .pixel {
-    width: var(--pixel-size);
-    height: var(--pixel-size);
+    width: var(--pixel-width);
+    height: var(--pixel-height);
 
-    border-radius: 50%;
+    border-radius: 1px;
 
-    background: radial-gradient(
-            circle at 50% 38%,
-            var(--bulb-core) 0 17%,
-            #fff0f0 28%,
-            var(--bulb-mid) 48%,
-            var(--bulb-edge) 76%,
-            var(--bulb-shadow) 100%
-    );
+    background:
+            linear-gradient(
+                    145deg,
+                    #14264a 0%,
+                    #09152d 40%,
+                    #030918 100%
+            );
+
+    border: 1px solid rgba(65, 110, 180, 0.18);
 
     box-shadow:
-            0 0 2px 1px rgba(226, 105, 105, 0.38),
-            0 0 5px 1px rgba(255, 142, 142, 0.22),
-            inset 0 0 1px rgba(120, 35, 35, 0.55);
+            inset 1px 1px 2px rgba(100, 150, 255, 0.12),
+            inset -2px -2px 3px rgba(0, 0, 0, 0.8),
+            0 2px 3px rgba(0, 0, 0, 0.7),
+            0 0 3px rgba(15, 50, 110, 0.12);
 
     cursor: crosshair;
-    transition: background 0.12s ease, box-shadow 0.12s ease;
+
+    transition:
+            background 0.15s ease,
+            box-shadow 0.15s ease,
+            filter 0.15s ease,
+            transform 0.15s ease;
 }
 
-/* Aangekleurd lampje */
+/* AANSTAANDE PIXEL - STANDAARD WIT */
+
+
+/* WITTE PIXEL */
 
 .pixel.active {
     background: radial-gradient(
-            circle at 50% 38%,
-            #ffffff 0 12%,
-            #d9ffd2 25%,
-            #39ff14 55%,
-            #18b900 80%,
-            #087000 100%
+            ellipse at 35% 25%,
+            #ffffff 0%,
+            #ffffff 20%,
+            #dceaff 50%,
+            #75aaff 80%,
+            #2364c9 100%
     );
 
+    border: 1px solid white;
+
     box-shadow:
-            0 0 3px 1px #39ff14,
-            0 0 7px 2px rgba(57, 255, 20, 0.8),
-            0 0 14px 3px rgba(57, 255, 20, 0.45);
+            inset 1px 1px 2px white,
+            inset -2px -2px 3px #789dce,
+            0 0 8px white,
+            0 0 20px white,
+            0 0 40px rgba(220, 235, 255, 1),
+            0 0 70px rgba(150, 195, 255, 0.9),
+            0 0 110px rgba(70, 130, 255, 0.65);
+}
+
+/* GEEL */
+
+.pixel.yellow {
+    background: radial-gradient(
+            ellipse at 35% 25%,
+            #ffffff 0%,
+            #ffffd0 15%,
+            #fff000 45%,
+            #fffb00 75%,
+            #815000 100%
+    );
+
+    border-color: #fff6a0;
+
+    box-shadow:
+            inset 1px 1px 2px white,
+            0 0 8px #fff000,
+            0 0 20px #fff000,
+            0 0 40px rgba(255, 230, 0, 1),
+            0 0 70px rgb(255, 251, 0),
+            0 0 110px rgba(255, 160, 0, 0.6);
+}
+
+/* ROOD */
+
+.pixel.red {
+    background: radial-gradient(
+            ellipse at 35% 25%,
+            #ffffff 0%,
+            #fff0f0 15%,
+            #e518fd 45%,
+            #ff6ec0 75%,
+            #e518fd 100%
+    );
+
+    border-color: #ff9aa5;
+
+    box-shadow:
+            inset 1px 1px 2px white,
+            0 0 8px #ff6ec0,
+            0 0 20px #e518fd,
+            0 0 40px rgb(229, 24, 253),
+            0 0 70px rgb(255, 110, 192),
+            0 0 110px rgb(229, 24, 253);
+}
+
+/* GROEN */
+
+.pixel.green {
+    background: radial-gradient(
+            ellipse at 35% 25%,
+            #ffffff 0%,
+            #eaffdf 15%,
+            #39ff14 45%,
+            #13b900 75%,
+            #075000 100%
+    );
+
+    border-color: #c4ffad;
+
+    box-shadow:
+            inset 1px 1px 2px white,
+            0 0 8px #39ff14,
+            0 0 20px #39ff14,
+            0 0 40px rgba(57, 255, 20, 1),
+            0 0 70px rgba(57, 255, 20, 0.9),
+            0 0 110px rgba(57, 255, 20, 0.6);
+}
+
+/* BLAUW */
+
+.pixel.blue {
+    background: radial-gradient(
+            ellipse at 35% 25%,
+            #ffffff 0%,
+            #d8f4ff 15%,
+            #49d3ff 45%,
+            #00c2ff 75%,
+            #00245e 100%
+    );
+
+    border-color: #a0dfff;
+
+    box-shadow:
+            inset 1px 1px 2px white,
+            0 0 8px #168bff,
+            0 0 20px #168bff,
+            0 0 40px rgb(73, 211, 255),
+            0 0 70px rgb(0, 194, 255),
+            0 0 110px rgba(22, 139, 255, 0.6);
+}
+
+/* HOVER */
+
+.pixel:hover {
+    filter: brightness(1.3);
+    transform: translateY(-1px);
+    z-index: 2;
+}
+
+.pixel.active,
+.pixel.yellow,
+.pixel.red,
+.pixel.green,
+.pixel.blue {
+    position: relative;
+    z-index: 1;
+}
+
+
+/* HOVER */
+
+.pixel:hover {
+    filter: brightness(1.5);
+    transform: translateY(-1px);
+
+    box-shadow:
+            inset 1px 1px 2px rgba(255, 255, 255, 0.7),
+            0 0 8px rgba(80, 150, 255, 0.5),
+            0 0 18px rgba(80, 150, 255, 0.3);
+}
+
+/* HOVER OP EEN ACTIEVE PIXEL */
+
+.pixel.active:hover,
+.pixel.red:hover,
+.pixel.yellow:hover,
+.pixel.blue:hover,
+.pixel.green:hover,
+.pixel.white:hover {
+    filter: brightness(1.35);
 }
 
 @media (max-width: 480px) {

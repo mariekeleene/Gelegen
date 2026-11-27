@@ -5,7 +5,26 @@ const pixelSize = 10;
 const gap = 8;
 
 let isDrawing = false;
-let currentAction = true;
+
+// Kleurvolgorde
+const colors = [
+    "off",
+    "active",
+    "yellow",
+    "red",
+    "green",
+    "blue"
+];
+
+// Pixelstanden bewaren
+let pixelStates = JSON.parse(
+    localStorage.getItem("pixelStates") || "{}"
+);
+
+// Voorkomt dat dezelfde pixel tijdens één sleepbeweging
+// meerdere keren van kleur verandert.
+let paintedPixels = new Set();
+
 
 // Grid genereren
 function buildGrid() {
@@ -37,23 +56,29 @@ function buildGrid() {
 
         pixel.className = "pixel";
 
+        // Eerder opgeslagen kleur herstellen
+        const savedColor = pixelStates[i] || "off";
+        setPixelColor(pixel, savedColor);
+
         // Klik of sleep over een pixel
         pixel.addEventListener("pointerdown", (event) => {
+
             event.preventDefault();
 
             isDrawing = true;
+            paintedPixels.clear();
 
-            // Bepaal of we gaan kleuren of wissen
-            currentAction = !pixel.classList.contains("active");
+            paintPixel(pixel, i);
 
-            paintPixel(pixel);
         });
 
         // Kleuren tijdens slepen
         pixel.addEventListener("pointerenter", () => {
+
             if (isDrawing) {
-                paintPixel(pixel);
+                paintPixel(pixel, i);
             }
+
         });
 
         fragment.appendChild(pixel);
@@ -62,21 +87,72 @@ function buildGrid() {
     grid.appendChild(fragment);
 }
 
-// Pixel kleuren of wissen
-function paintPixel(pixel) {
 
-    pixel.classList.toggle("active", currentAction);
+// Kleur toepassen
+function setPixelColor(pixel, color) {
+
+    pixel.classList.remove(
+        "active",
+        "yellow",
+        "red",
+        "green",
+        "blue"
+    );
+
+    if (color !== "off") {
+        pixel.classList.add(color);
+    }
 
 }
 
+
+// Pixel naar volgende kleur veranderen
+function paintPixel(pixel, index) {
+
+    // Deze pixel is al geraakt tijdens deze sleepbeweging
+    if (paintedPixels.has(index)) {
+        return;
+    }
+
+    paintedPixels.add(index);
+
+    const currentColor = pixelStates[index] || "off";
+
+    const currentIndex = colors.indexOf(currentColor);
+
+    const nextIndex = (currentIndex + 1) % colors.length;
+
+    const nextColor = colors[nextIndex];
+
+    // Nieuwe kleur toepassen
+    setPixelColor(pixel, nextColor);
+
+    // Opslaan
+    pixelStates[index] = nextColor;
+
+    localStorage.setItem(
+        "pixelStates",
+        JSON.stringify(pixelStates)
+    );
+
+}
+
+
 // Stop met tekenen zodra de muisknop losgelaten wordt
 window.addEventListener("pointerup", () => {
+
     isDrawing = false;
+    paintedPixels.clear();
+
 });
 
 window.addEventListener("pointercancel", () => {
+
     isDrawing = false;
+    paintedPixels.clear();
+
 });
+
 
 // Grid opnieuw bouwen bij schermverandering
 let resizeFrame;
@@ -88,6 +164,7 @@ window.addEventListener("resize", () => {
     resizeFrame = requestAnimationFrame(buildGrid);
 
 });
+
 
 // Start
 buildGrid();
