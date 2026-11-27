@@ -1,11 +1,13 @@
 
 const grid = document.querySelector("#pixel-grid");
 
-// Afmetingen van de lampjes
 const pixelSize = 10;
 const gap = 8;
 
-// Genereer het volledige grid
+let isDrawing = false;
+let currentAction = true;
+
+// Grid genereren
 function buildGrid() {
 
     const padding = window.innerWidth <= 480 ? 24 : 40;
@@ -13,7 +15,6 @@ function buildGrid() {
     const availableWidth = window.innerWidth - padding;
     const availableHeight = window.innerHeight - padding;
 
-    // Bereken hoeveel lampjes op het scherm passen
     const columns = Math.max(
         1,
         Math.floor((availableWidth + gap) / (pixelSize + gap))
@@ -24,13 +25,10 @@ function buildGrid() {
         Math.floor((availableHeight + gap) / (pixelSize + gap))
     );
 
-    // Geef het grid het juiste aantal kolommen
     grid.style.setProperty("--columns", columns);
 
-    // Verwijder het bestaande grid
     grid.replaceChildren();
 
-    // Maak nieuwe pixels aan
     const fragment = document.createDocumentFragment();
 
     for (let i = 0; i < columns * rows; i++) {
@@ -39,13 +37,48 @@ function buildGrid() {
 
         pixel.className = "pixel";
 
+        // Klik of sleep over een pixel
+        pixel.addEventListener("pointerdown", (event) => {
+            event.preventDefault();
+
+            isDrawing = true;
+
+            // Bepaal of we gaan kleuren of wissen
+            currentAction = !pixel.classList.contains("active");
+
+            paintPixel(pixel);
+        });
+
+        // Kleuren tijdens slepen
+        pixel.addEventListener("pointerenter", () => {
+            if (isDrawing) {
+                paintPixel(pixel);
+            }
+        });
+
         fragment.appendChild(pixel);
     }
 
     grid.appendChild(fragment);
 }
 
-// Opnieuw berekenen bij schermverandering
+// Pixel kleuren of wissen
+function paintPixel(pixel) {
+
+    pixel.classList.toggle("active", currentAction);
+
+}
+
+// Stop met tekenen zodra de muisknop losgelaten wordt
+window.addEventListener("pointerup", () => {
+    isDrawing = false;
+});
+
+window.addEventListener("pointercancel", () => {
+    isDrawing = false;
+});
+
+// Grid opnieuw bouwen bij schermverandering
 let resizeFrame;
 
 window.addEventListener("resize", () => {
@@ -56,5 +89,5 @@ window.addEventListener("resize", () => {
 
 });
 
-// Start het grid
+// Start
 buildGrid();
