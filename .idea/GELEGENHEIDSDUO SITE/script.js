@@ -36,7 +36,7 @@ function buildGrid() {
     for (let i = 0; i < columns * rows; i++) {
 
         const pixel = document.createElement("span");
-
+f
         pixel.className = "pixel";
 
         fragment.appendChild(pixel);
