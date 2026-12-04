@@ -1,17 +1,539 @@
 
 <!DOCTYPE html>
-<html lang="nl">
+<html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gelegenheidsduo</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <link rel="stylesheet" href="style.css">
-    <script src="script.js" defer></script>
+<title>Gelegenheidsduo</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+}
+
+body {
+    background: white;
+    color: black;
+}
+
+/* Character grid */
+
+#pixel-grid {
+    position: fixed;
+    inset: 0;
+
+    display: grid;
+
+    grid-template-columns:
+        repeat(var(--columns), minmax(0, 1fr));
+
+    grid-template-rows:
+        repeat(var(--rows), minmax(0, 1fr));
+
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+
+    overflow: hidden;
+    user-select: none;
+    pointer-events: none;
+}
+
+.pixel {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 0.8;
+
+    color: black;
+}
+
+/* Moving reference image */
+#reference-image {
+    position: fixed;
+
+    top: 50%;
+    left: 100vw;
+
+    transform: translateY(-50%);
+
+    height: 100dvh;
+    width: auto;
+
+    max-height: none;
+    max-width: none;
+
+    object-fit: contain;
+
+    visibility: hidden;
+    pointer-events: none;
+
+    z-index: 10;
+}
+</style>
 </head>
+
 <body>
 
 <main id="pixel-grid"></main>
+
+<img
+    id="reference-image"
+    src="static/gelegenheids_duo_horizontaal.png"
+    alt="Reference image"
+>
+
+<script>
+"use strict";
+
+// ------------------------------------
+// Configuration
+// ------------------------------------
+
+const grid = document.querySelector("#pixel-grid");
+const image = document.querySelector("#reference-image");
+
+// Characters
+const WHITE_CHARACTER = "🐄";
+const BLACK_CHARACTERS = [/*'👁️', '🐤', '🚦', '🚥',*/ '🥩','🛀'];
+const BLACK_CHARACTER = BLACK_CHARACTERS[Math.floor(Math.random()*BLACK_CHARACTERS.length)];
+
+// Image sampling
+const BRIGHTNESS_THRESHOLD = 128;
+
+// Grid density
+const CHARACTER_WIDTH = 10;
+const CHARACTER_HEIGHT = 10;
+
+// Image movement speed in pixels per second
+const IMAGE_SPEED = 120;
+
+// Image visibility
+window.imageVisible = false;
+
+// ------------------------------------
+// State
+// ------------------------------------
+
+let isFlipped = false;
+let imageLoaded = false;
+
+let imageLeft = window.innerWidth;
+
+let imagePixels = null;
+
+let columns = 0;
+let rows = 0;
+
+let cells = [];
+
+let lastFrameTime = 0;
+
+// Canvas for reading image pixels
+const canvas = document.createElement("canvas");
+
+const context = canvas.getContext("2d", {
+    willReadFrequently: true
+});
+
+
+// ------------------------------------
+// Load image pixel data
+// ------------------------------------
+
+function readImagePixels() {
+
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+
+    context.drawImage(image, 0, 0);
+
+    imagePixels = context.getImageData(
+        0,
+        0,
+        canvas.width,
+        canvas.height
+    ).data;
+
+}
+
+
+// ------------------------------------
+// Get image position on screen
+// ------------------------------------
+
+function getImageBounds() {
+
+    const rect = image.getBoundingClientRect();
+
+    const x1 = rect.left;
+    const y1 = rect.top;
+    const x2 = rect.right;
+    const y2 = rect.bottom;
+
+    return {
+        x1,
+        y1,
+        x2,
+        y2
+    };
+
+}
+
+
+// ------------------------------------
+// Check image brightness
+// ------------------------------------
+
+function isWhiteAtPosition(x, y, bounds) {
+
+    const {
+        x1,
+        y1,
+        x2,
+        y2
+    } = bounds;
+
+    // Outside the image is considered white.
+    if (
+        x < x1 ||
+        x >= x2 ||
+        y < y1 ||
+        y >= y2
+    ) {
+        return true;
+    }
+
+    // Convert screen coordinates to image coordinates.
+    const imageX = Math.floor(
+        ((x - x1) / (x2 - x1)) * canvas.width
+    );
+
+    const imageY = Math.floor(
+        ((y - y1) / (y2 - y1)) * canvas.height
+    );
+
+    const index = (
+        imageY * canvas.width + imageX
+    ) * 4;
+
+    let red = imagePixels[index];
+    let green = imagePixels[index + 1];
+    let blue = imagePixels[index + 2];
+
+    const alpha = imagePixels[index + 3] / 255;
+
+    // Composite transparent pixels against a white background.
+    red = red * alpha + 255 * (1 - alpha);
+    green = green * alpha + 255 * (1 - alpha);
+    blue = blue * alpha + 255 * (1 - alpha);
+
+    // Calculate perceived brightness.
+    const brightness =
+        0.299 * red +
+        0.587 * green +
+        0.114 * blue;
+
+    return brightness >= BRIGHTNESS_THRESHOLD;
+
+}
+
+
+// ------------------------------------
+// Build character grid
+// ------------------------------------
+
+function buildGrid() {
+
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+
+    columns = Math.max(
+        1,
+        Math.ceil(width / CHARACTER_WIDTH)
+    );
+
+    rows = Math.max(
+        1,
+        Math.ceil(height / CHARACTER_HEIGHT)
+    );
+
+    grid.style.setProperty("--columns", columns);
+    grid.style.setProperty("--rows", rows);
+
+    grid.replaceChildren();
+
+    cells = [];
+
+    const fragment = document.createDocumentFragment();
+
+    const cellWidth = width / columns;
+    const cellHeight = height / rows;
+
+    for (let row = 0; row < rows; row++) {
+
+        for (let column = 0; column < columns; column++) {
+
+            const pixel = document.createElement("span");
+
+            pixel.className = "pixel";
+
+            fragment.appendChild(pixel);
+
+            cells.push({
+                element: pixel,
+                x: (column + 0.5) * cellWidth,
+                y: (row + 0.5) * cellHeight,
+                character: null
+            });
+
+        }
+    }
+
+    grid.appendChild(fragment);
+
+    updateGrid();
+
+}
+
+
+// ------------------------------------
+// Update characters based on image
+// ------------------------------------
+
+function updateGrid() {
+
+    if (!imageLoaded) return;
+
+    const bounds = getImageBounds();
+
+    for (const cell of cells) {
+
+        const isWhite = isWhiteAtPosition(
+            cell.x,
+            cell.y,
+            bounds
+        );
+
+        let character = isWhite
+            ? WHITE_CHARACTER
+            : BLACK_CHARACTER;
+
+        // Reverse characters when flipped.
+        if (isFlipped) {
+
+            character = character === WHITE_CHARACTER
+                ? BLACK_CHARACTER
+                : WHITE_CHARACTER;
+
+        }
+
+        // Only update the DOM when necessary.
+        if (cell.character !== character) {
+
+            cell.element.textContent = character;
+            cell.character = character;
+
+        }
+
+    }
+
+}
+
+
+// ------------------------------------
+// Move image from right to left
+// ------------------------------------
+
+function animateImage(timestamp) {
+
+    if (!imageLoaded) {
+        requestAnimationFrame(animateImage);
+        return;
+    }
+
+    if (lastFrameTime === 0) {
+        lastFrameTime = timestamp;
+    }
+
+    // Calculate elapsed time.
+    const deltaTime = Math.min(
+        (timestamp - lastFrameTime) / 1000,
+        0.05
+    );
+
+    lastFrameTime = timestamp;
+
+    // Move image to the left.
+    imageLeft -= IMAGE_SPEED * deltaTime;
+
+    image.style.left = `${imageLeft}px`;
+
+    // Get current image dimensions.
+    const bounds = getImageBounds();
+
+    // Restart image once it has completely disappeared.
+    if (bounds.x2 <= 0) {
+
+        imageLeft = window.innerWidth;
+
+        image.style.left = `${imageLeft}px`;
+
+    }
+
+    // Update characters while the image moves.
+    updateGrid();
+
+    requestAnimationFrame(animateImage);
+
+}
+
+
+// ------------------------------------
+// Console commands
+// ------------------------------------
+
+// Display available commands.
+window.help = function () {
+
+    console.log(`
+GELEGENHEIDSDUO - COMMANDS
+
+help()
+    Show available commands.
+
+flip()
+    Swap i and ı.
+
+toggleImage()
+    Show or hide the reference image.
+
+setImageVisible(true)
+    Make the reference image visible.
+
+setImageVisible(false)
+    Hide the reference image.
+
+imageVisible
+    Check current image visibility.
+
+isFlipped
+    Check current character orientation.
+    `);
+
+};
+
+
+// Swap characters.
+window.flip = function () {
+
+    isFlipped = !isFlipped;
+
+    updateGrid();
+
+    console.log("Characters flipped:", isFlipped);
+
+};
+
+
+// Show or hide image.
+window.setImageVisible = function (visible) {
+
+    window.imageVisible = Boolean(visible);
+
+    image.style.visibility = window.imageVisible
+        ? "visible"
+        : "hidden";
+
+    console.log("Image visible:", window.imageVisible);
+
+};
+
+
+// Toggle image visibility.
+window.toggleImage = function () {
+
+    setImageVisible(!window.imageVisible);
+
+};
+
+
+// ------------------------------------
+// Handle window resizing
+// ------------------------------------
+
+window.addEventListener("resize", () => {
+
+    imageLeft = Math.min(
+        imageLeft,
+        window.innerWidth
+    );
+
+    image.style.left = `${imageLeft}px`;
+
+    buildGrid();
+
+});
+
+
+// ------------------------------------
+// Initialize
+// ------------------------------------
+
+image.addEventListener("load", () => {
+
+    readImagePixels();
+
+    imageLoaded = true;
+
+    image.style.visibility = window.imageVisible
+        ? "visible"
+        : "hidden";
+
+    buildGrid();
+
+    requestAnimationFrame(animateImage);
+
+});
+
+
+image.addEventListener("error", () => {
+
+    console.error(
+        "Could not load image:",
+        image.src
+    );
+
+});
+
+
+// Handle an image that has already loaded.
+if (image.complete && image.naturalWidth > 0) {
+
+    readImagePixels();
+
+    imageLoaded = true;
+
+    buildGrid();
+
+    requestAnimationFrame(animateImage);
+
+}
+
+</script>
 
 </body>
 </html>
