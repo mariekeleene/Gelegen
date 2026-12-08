@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gelegenheidsduo</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        body {
+            background: white;
+            color: black;
+        }
+
+        /* Character grid */
+
+        #pixel-grid {
+            position: fixed;
+            inset: 0;
+            display: grid;
+            grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+            grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+            width: 100%;
+            height: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            user-select: none;
+            pointer-events: none;
+
+            transform-origin: 78% 78%;
+            transition: transform 1.4s cubic-bezier(.2,.8,.2,1);
+        }
+
+        #pixel-grid.zoomed {
+            transform: scale(7);
+        }
+
+        .pixel {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 11px;
+            font-weight: 600;
+            line-height: 0.8;
+            color: black;
+        }
+
+        /* Moving reference image */
+
+        #reference-image {
+            position: fixed;
+            top: 50%;
+            left: 100vw;
+            transform: translateY(-50%);
+            height: 100dvh;
+            width: auto;
+            max-height: none;
+            max-width: none;
+            object-fit: contain;
+            visibility: hidden;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        /* Two transparent interactive areas */
+
+        .click-area {
+            position: fixed;
+            z-index: 20;
+            background: transparent;
+            border: none;
+            padding: 0;
+            cursor: pointer;
+        }
+
+        /* Information popup */
+
+        #info-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.6s ease, visibility 0.6s ease;
+        }
+
+        #info-overlay.visible {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        #info-popup {
+            width: min(1080px, 100%);
+            padding: 76px;
+            border-radius: 11px;
+            background: #eeeeec;
+            color: black;
+
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 17px;
+            line-height: 1.5;
+            font-weight: 400;
+
+            box-shadow: 0 8px 40px rgba(0,0,0,0.12);
+        }
+
+        @media (max-width: 600px) {
+            #info-popup {
+                padding: 24px;
+                font-size: 15px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<main id="pixel-grid"></main>
+
+<img
+        id="reference-image"
+        src="static/gelegenheids_duo_horizontaal.png"
+        alt="Reference image"
+>
+
+<button id="left-click-area" class="click-area" aria-label="Open informatie"></button>
+<button id="right-click-area" class="click-area" aria-label="Open informatie"></button>
+
+<div id="info-overlay">
+    <div id="info-popup">
+        gelegenheidsduo bestaat uit Doeke Wartena (NL) en Marieke Leene (PT/NO).
+        gelegenheidsduo werkt per gelegenheid aan projecten vooral met creative
+        coding, installatie en computer kunst.
+        voor een overzicht van projecten klik je <a href="https://en.wikipedia.org/wiki/Sky">hier</a>
+    </div>
+</div>
+
+<script>
+    "use strict";
+
+    // ------------------------------------
+    // Configuration
+    // ------------------------------------
+
+    const grid = document.querySelector("#pixel-grid");
+    const image = document.querySelector("#reference-image");
+
+    const WHITE_CHARACTER = "🐄";
+
+    const BLACK_CHARACTERS = ["🥩", "🛀"];
+    const BLACK_CHARACTER =
+        BLACK_CHARACTERS[Math.floor(Math.random() * BLACK_CHARACTERS.length)];
+
+    const FIRST_CHANGE = "☀️";
+    const SECOND_CHANGE = "🚼";
+
+    const BORDER_CHARACTER = "𐂌";
+    const INSIDE_CHARACTER = "⺧";
+    const TEXT_CHARACTER = "☁️";
+
+    const BRIGHTNESS_THRESHOLD = 128;
+
+    const CHARACTER_WIDTH = 10;
+    const CHARACTER_HEIGHT = 10;
+
+    const IMAGE_SPEED = 120;
+
+    const BUTTON_DISTANCE = 15;
+    const BUTTON_WIDTH = 27;
+    const BUTTON_HEIGHT = 20;
+
+    window.imageVisible = false;
+
+    // ------------------------------------
+    // State
+    // ------------------------------------
+
+    let isFlipped = false;
+    let imageLoaded = false;
+    let infoIsOpening = false;
+
+    let imageLeft = window.innerWidth;
+    let imagePixels = null;
+
+    let columns = 0;
+    let rows = 0;
+
+    let cells = [];
+    let lastFrameTime = 0;
+
+    const passageCounts = new Map();
+    let currentlyCovered = new Set();
+
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d", {
+        willReadFrequently: true
+    });
+
+    // ------------------------------------
+    // Cloud pixel font
+    // ------------------------------------
+
+    const CLOUD_FONT = {
+        I: [
+            "11111",
+            "00100",
+            "00100",
+            "00100",
+            "00100",
+            "00100",
+            "11111"
+        ],
+        N: [
+            "10001",
+            "11001",
+            "11001",
+            "10101",
+            "10011",
+            "10011",
+            "10001"
+        ],
+        F: [
+            "11111",
+            "10000",
+            "10000",
+            "11110",
+            "10000",
+            "10000",
+            "10000"
+        ],
+        O: [
+            "01110",
+            "10001",
+            "10001",
+            "10001",
+            "10001",
+            "10001",
+            "01110"
+        ],
+        H: [
+            "10001",
+            "10001",
+            "10001",
+            "11111",
+            "10001",
+            "10001",
+            "10001"
+        ],
+        E: [
+            "11111",
+            "10000",
+            "10000",
+            "11110",
+            "10000",
+            "10000",
+            "11111"
+        ],
+        R: [
+            "11110",
+            "10001",
+            "10001",
+            "11110",
+            "10100",
+            "10010",
+            "10001"
+        ]
+    };
+
+    function getCloudTextCells(word) {
+        const letterWidth = 5;
+        const letterHeight = 7;
+        const letterGap = 1;
+
+        const totalWidth =
+            word.length * letterWidth +
+            (word.length - 1) * letterGap;
+
+        const startColumn = Math.floor(
+            (BUTTON_WIDTH - totalWidth) / 2
+        );
+
+        const startRow = Math.floor(
+            (BUTTON_HEIGHT - letterHeight) / 2
+        );
+
+        const result = new Set();
+
+        for (let letterIndex = 0; letterIndex < word.length; letterIndex++) {
+            const letter = CLOUD_FONT[word[letterIndex]];
+
+            if (!letter) continue;
+
+            for (let row = 0; row < letterHeight; row++) {
+                for (let column = 0; column < letterWidth; column++) {
+                    if (letter[row][column] !== "1") continue;
+
+                    const localRow = startRow + row;
+
+                    const localColumn =
+                        startColumn +
+                        letterIndex * (letterWidth + letterGap) +
+                        column;
+
+                    result.add(`${localRow}-${localColumn}`);
+                }
+            }
+        }
+
+        return result;
+    }
+
+    const LEFT_TEXT_CELLS = getCloudTextCells("INFO");
+    const RIGHT_TEXT_CELLS = getCloudTextCells("HERE");
+
+    // ------------------------------------
+    // Button area helpers
+    // ------------------------------------
+
+    function getButtonPositions() {
+        return {
+            leftStart: BUTTON_DISTANCE,
+            rightStart: columns - BUTTON_DISTANCE - BUTTON_WIDTH,
+            bottomStart: rows - BUTTON_DISTANCE - BUTTON_HEIGHT
+        };
+    }
+
+    function getAreaForCell(row, column) {
+        const {
+            leftStart,
+            rightStart,
+            bottomStart
+        } = getButtonPositions();
+
+        const insideVertical =
+            row >= bottomStart &&
+            row < bottomStart + BUTTON_HEIGHT;
+
+        if (!insideVertical) return null;
+
+        if (
+            column >= leftStart &&
+            column < leftStart + BUTTON_WIDTH
+        ) {
+            return {
+                name: "left",
+                start: leftStart
+            };
+        }
+
+        if (
+            column >= rightStart &&
+            column < rightStart + BUTTON_WIDTH
+        ) {
+            return {
+                name: "right",
+                start: rightStart
+            };
+        }
+
+        return null;
+    }
+
+    function cellKey(row, column) {
+        return `${row}-${column}`;
+    }
+
+    function positionClickAreas() {
+        const cellWidth = window.innerWidth / columns;
+        const cellHeight = window.innerHeight / rows;
+
+        const width = BUTTON_WIDTH * cellWidth;
+        const height = BUTTON_HEIGHT * cellHeight;
+        const bottom = BUTTON_DISTANCE * cellHeight;
+        const side = BUTTON_DISTANCE * cellWidth;
+
+        const leftArea = document.querySelector("#left-click-area");
+        const rightArea = document.querySelector("#right-click-area");
+
+        leftArea.style.left = `${side}px`;
+        leftArea.style.bottom = `${bottom}px`;
+        leftArea.style.width = `${width}px`;
+        leftArea.style.height = `${height}px`;
+
+        rightArea.style.right = `${side}px`;
+        rightArea.style.bottom = `${bottom}px`;
+        rightArea.style.width = `${width}px`;
+        rightArea.style.height = `${height}px`;
+    }
+
+    // ------------------------------------
+    // Get the permanent base pattern
+    // ------------------------------------
+
+    function getBasePatternCharacter(cell, area) {
+        const bottomStart = rows - BUTTON_DISTANCE - BUTTON_HEIGHT;
+
+        const localRow = cell.row - bottomStart;
+        const localColumn = cell.column - area.start;
+
+        const isBorder =
+            localRow === 0 ||
+            localRow === BUTTON_HEIGHT - 1 ||
+            localColumn === 0 ||
+            localColumn === BUTTON_WIDTH - 1;
+
+        if (isBorder) {
+            return BORDER_CHARACTER;
+        }
+
+        const textCells =
+            area.name === "left"
+                ? LEFT_TEXT_CELLS
+                : RIGHT_TEXT_CELLS;
+
+        if (textCells.has(`${localRow}-${localColumn}`)) {
+            return TEXT_CHARACTER;
+        }
+
+        return INSIDE_CHARACTER;
+    }
+
+    // ------------------------------------
+    // Load image pixel data
+    // ------------------------------------
+
+    function readImagePixels() {
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+
+        context.drawImage(image, 0, 0);
+
+        imagePixels = context.getImageData(
+            0,
+            0,
+            canvas.width,
+            canvas.height
+        ).data;
+    }
+
+    // ------------------------------------
+    // Get image position on screen
+    // ------------------------------------
+
+    function getImageBounds() {
+        const rect = image.getBoundingClientRect();
+
+        return {
+            x1: rect.left,
+            y1: rect.top,
+            x2: rect.right,
+            y2: rect.bottom
+        };
+    }
+
+    // ------------------------------------
+    // Check image brightness
+    // ------------------------------------
+
+    function isWhiteAtPosition(x, y, bounds) {
+        const { x1, y1, x2, y2 } = bounds;
+
+        if (
+            x < x1 ||
+            x >= x2 ||
+            y < y1 ||
+            y >= y2
+        ) {
+            return true;
+        }
+
+        const imageX = Math.floor(
+            ((x - x1) / (x2 - x1)) * canvas.width
+        );
+
+        const imageY = Math.floor(
+            ((y - y1) / (y2 - y1)) * canvas.height
+        );
+
+        const index = (
+            imageY * canvas.width + imageX
+        ) * 4;
+
+        let red = imagePixels[index];
+        let green = imagePixels[index + 1];
+        let blue = imagePixels[index + 2];
+
+        const alpha = imagePixels[index + 3] / 255;
+
+        red = red * alpha + 255 * (1 - alpha);
+        green = green * alpha + 255 * (1 - alpha);
+        blue = blue * alpha + 255 * (1 - alpha);
+
+        const brightness =
+            0.299 * red +
+            0.587 * green +
+            0.114 * blue;
+
+        return brightness >= BRIGHTNESS_THRESHOLD;
+    }
+
+    // ------------------------------------
+    // Build character grid
+    // ------------------------------------
+
+    function buildGrid() {
+        const width = window.innerWidth;
+        const height = window.innerHeight;
+
+        const newColumns = Math.max(
+            1,
+            Math.ceil(width / CHARACTER_WIDTH)
+        );
+
+        const newRows = Math.max(
+            1,
+            Math.ceil(height / CHARACTER_HEIGHT)
+        );
+
+        if (newColumns !== columns || newRows !== rows) {
+            passageCounts.clear();
+            currentlyCovered.clear();
+        }
+
+        columns = newColumns;
+        rows = newRows;
+
+        grid.style.setProperty("--columns", columns);
+        grid.style.setProperty("--rows", rows);
+
+        grid.replaceChildren();
+        cells = [];
+
+        const fragment = document.createDocumentFragment();
+
+        const cellWidth = width / columns;
+        const cellHeight = height / rows;
+
+        for (let row = 0; row < rows; row++) {
+            for (let column = 0; column < columns; column++) {
+                const pixel = document.createElement("span");
+
+                pixel.className = "pixel";
+                fragment.appendChild(pixel);
+
+                cells.push({
+                    element: pixel,
+                    row,
+                    column,
+                    x: (column + 0.5) * cellWidth,
+                    y: (row + 0.5) * cellHeight,
+                    character: null
+                });
+            }
+        }
+
+        grid.appendChild(fragment);
+
+        positionClickAreas();
+        updateGrid();
+    }
+
+    // ------------------------------------
+    // Update characters based on image
+    // ------------------------------------
+
+    function updateGrid() {
+        if (!imageLoaded) return;
+
+        const bounds = getImageBounds();
+        const newCovered = new Set();
+
+        for (const cell of cells) {
+            const area = getAreaForCell(cell.row, cell.column);
+
+            if (!area) continue;
+
+            const isWhite = isWhiteAtPosition(
+                cell.x,
+                cell.y,
+                bounds
+            );
+
+            let character = isWhite
+                ? WHITE_CHARACTER
+                : BLACK_CHARACTER;
+
+            if (isFlipped) {
+                character = character === WHITE_CHARACTER
+                    ? BLACK_CHARACTER
+                    : WHITE_CHARACTER;
+            }
+
+            const key = cellKey(cell.row, cell.column);
+            const isDark = character === BLACK_CHARACTER;
+
+            if (isDark) {
+                newCovered.add(key);
+
+                if (!currentlyCovered.has(key)) {
+                    const count = (passageCounts.get(key) || 0) + 1;
+                    passageCounts.set(key, count);
+                }
+            }
+        }
+
+        currentlyCovered = newCovered;
+
+        for (const cell of cells) {
+            const area = getAreaForCell(cell.row, cell.column);
+
+            if (!area) {
+                const isWhite = isWhiteAtPosition(
+                    cell.x,
+                    cell.y,
+                    bounds
+                );
+
+                let character = isWhite
+                    ? WHITE_CHARACTER
+                    : BLACK_CHARACTER;
+
+                if (isFlipped) {
+                    character = character === WHITE_CHARACTER
+                        ? BLACK_CHARACTER
+                        : WHITE_CHARACTER;
+                }
+
+                if (cell.character !== character) {
+                    cell.element.textContent = character;
+                    cell.character = character;
+                }
+
+                continue;
+            }
+
+            const key = cellKey(cell.row, cell.column);
+            const baseCharacter = getBasePatternCharacter(cell, area);
+
+            const bottomStart = rows - BUTTON_DISTANCE - BUTTON_HEIGHT;
+            const localRow = cell.row - bottomStart;
+            const localColumn = cell.column - area.start;
+
+            const textCells =
+                area.name === "left"
+                    ? LEFT_TEXT_CELLS
+                    : RIGHT_TEXT_CELLS;
+
+            const isTextCell = textCells.has(`${localRow}-${localColumn}`);
+
+            let character = baseCharacter;
+
+            if (!isTextCell) {
+                const isWhite = isWhiteAtPosition(
+                    cell.x,
+                    cell.y,
+                    bounds
+                );
+
+                let imageCharacter = isWhite
+                    ? WHITE_CHARACTER
+                    : BLACK_CHARACTER;
+
+                if (isFlipped) {
+                    imageCharacter = imageCharacter === WHITE_CHARACTER
+                        ? BLACK_CHARACTER
+                        : WHITE_CHARACTER;
+                }
+
+                if (imageCharacter === BLACK_CHARACTER) {
+                    const count = passageCounts.get(key) || 0;
+
+                    character = count === 1
+                        ? FIRST_CHANGE
+                        : SECOND_CHANGE;
+                }
+            }
+
+            if (cell.character !== character) {
+                cell.element.textContent = character;
+                cell.character = character;
+            }
+        }
+    }
+
+    // ------------------------------------
+    // Move image from right to left
+    // ------------------------------------
+
+    function animateImage(timestamp) {
+        if (!imageLoaded || infoIsOpening) {
+            requestAnimationFrame(animateImage);
+            return;
+        }
+
+        if (lastFrameTime === 0) {
+            lastFrameTime = timestamp;
+        }
+
+        const deltaTime = Math.min(
+            (timestamp - lastFrameTime) / 1000,
+            0.05
+        );
+
+        lastFrameTime = timestamp;
+
+        imageLeft -= IMAGE_SPEED * deltaTime;
+        image.style.left = `${imageLeft}px`;
+
+        const bounds = getImageBounds();
+
+        if (bounds.x2 <= 0) {
+            imageLeft = window.innerWidth;
+            image.style.left = `${imageLeft}px`;
+        }
+
+        updateGrid();
+
+        requestAnimationFrame(animateImage);
+    }
+
+    // ------------------------------------
+    // Console commands
+    // ------------------------------------
+
+    window.help = function () {
+        console.log(`
+GELEGENHEIDSDUO - COMMANDS
+
+help()
+   Show available commands.
+
+flip()
+   Swap the white and dark characters.
+
+toggleImage()
+   Show or hide the reference image.
+
+setImageVisible(true)
+   Make the reference image visible.
+
+setImageVisible(false)
+   Hide the reference image.
+
+imageVisible
+   Check current image visibility.
+
+isFlipped
+   Check current character orientation.
+        `);
+    };
+
+    window.flip = function () {
+        isFlipped = !isFlipped;
+        updateGrid();
+        console.log("Characters flipped:", isFlipped);
+    };
+
+    window.setImageVisible = function (visible) {
+        window.imageVisible = Boolean(visible);
+
+        image.style.visibility = window.imageVisible
+            ? "visible"
+            : "hidden";
+
+        console.log("Image visible:", window.imageVisible);
+    };
+
+    window.toggleImage = function () {
+        setImageVisible(!window.imageVisible);
+    };
+
+    // ------------------------------------
+    // Click areas
+    // ------------------------------------
+
+    function openInfoPage() {
+        window.location.href = "info.html";
+    }
+
+    function openHerePopup() {
+        if (infoIsOpening) return;
+
+        infoIsOpening = true;
+
+        // Stop the moving image.
+        lastFrameTime = 0;
+
+        // Zoom into the cow pattern.
+        grid.classList.add("zoomed");
+
+        // Show the popup after the zoom animation.
+        setTimeout(() => {
+            document.querySelector("#info-overlay")
+                .classList.add("visible");
+        }, 1350);
+    }
+
+    document.querySelector("#left-click-area")
+        .addEventListener("click", openInfoPage);
+
+    document.querySelector("#right-click-area")
+        .addEventListener("click", openHerePopup);
+
+    // Close popup by clicking outside it.
+    document.querySelector("#info-overlay")
+        .addEventListener("click", (event) => {
+            if (event.target.id === "info-overlay") {
+                document.querySelector("#info-overlay")
+                    .classList.remove("visible");
+            }
+        });
+
+    // Close popup with Escape.
+    document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+            document.querySelector("#info-overlay")
+                .classList.remove("visible");
+        }
+    });
+
+    // ------------------------------------
+    // Handle window resizing
+    // ------------------------------------
+
+    window.addEventListener("resize", () => {
+        imageLeft = Math.min(
+            imageLeft,
+            window.innerWidth
+        );
+
+        image.style.left = `${imageLeft}px`;
+
+        buildGrid();
+    });
+
+    // ------------------------------------
+    // Initialize
+    // ------------------------------------
+
+    image.addEventListener("load", () => {
+        readImagePixels();
+
+        imageLoaded = true;
+
+        image.style.visibility = window.imageVisible
+            ? "visible"
+            : "hidden";
+
+        buildGrid();
+
+        requestAnimationFrame(animateImage);
+    });
+
+    image.addEventListener("error", () => {
+        console.error(
+            "Could not load image:",
+            image.src
+        );
+    });
+
+    if (image.complete && image.naturalWidth > 0) {
+        readImagePixels();
+
+        imageLoaded = true;
+
+        buildGrid();
+
+        requestAnimationFrame(animateImage);
+    }
+
+</script>
+
+</body>
+</html>

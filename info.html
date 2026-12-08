@@ -1,0 +1,415 @@
+
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>INFO — Gelegenheidsduo</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            width: 100%;
+            min-height: 100%;
+            margin: 0;
+        }
+
+        body {
+            background: white;
+            color: black;
+            font-family: Arial, Helvetica, sans-serif;
+            overflow-x: hidden;
+        }
+
+        /* Achtergrond */
+
+        .background {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: 0;
+        }
+
+        .background span {
+            position: absolute;
+            font-size: 11px;
+            opacity: 0.18;
+            animation: drift 18s linear infinite;
+        }
+
+        @keyframes drift {
+            from { transform: translateY(110vh) rotate(0deg); }
+            to { transform: translateY(-20vh) rotate(360deg); }
+        }
+
+        /* Hoofdstructuur */
+
+        main {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            min-height: 100vh;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Bovenbalk */
+
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-family: monospace;
+            font-size: 12px;
+            letter-spacing: 0.08em;
+            border-bottom: 1px solid black;
+            padding-bottom: 12px;
+        }
+
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            background: black;
+            border-radius: 50%;
+            animation: blink 1.5s infinite;
+        }
+
+        @keyframes blink {
+            50% { opacity: 0; }
+        }
+
+        /* Intro */
+
+        .intro {
+            padding: 10vh 0 7vh;
+            position: relative;
+        }
+
+        .kicker {
+            font-family: monospace;
+            font-size: 12px;
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            font-size: clamp(70px, 16vw, 220px);
+            line-height: 0.75;
+            letter-spacing: -0.105em;
+            font-weight: 900;
+            margin: 0;
+        }
+
+        h1 span {
+            display: block;
+        }
+
+        h1 span:last-child {
+            margin-left: 12vw;
+        }
+
+        .subtitle {
+            font-family: monospace;
+            font-size: clamp(12px, 2vw, 16px);
+            margin-top: 40px;
+            max-width: 400px;
+            line-height: 1.5;
+        }
+
+        /* Zweëvende koe */
+
+        .floating-cow {
+            position: absolute;
+            right: 12%;
+            top: 20%;
+            font-size: clamp(45px, 8vw, 100px);
+            animation: wobble 4s ease-in-out infinite;
+        }
+
+        @keyframes wobble {
+            0%, 100% { transform: rotate(-12deg) translateY(0); }
+            50% { transform: rotate(12deg) translateY(-20px); }
+        }
+
+        /* Bewegende strook */
+
+        .marquee {
+            border-top: 1px solid black;
+            border-bottom: 1px solid black;
+            overflow: hidden;
+            white-space: nowrap;
+            padding: 13px 0;
+            font-family: monospace;
+            font-size: 13px;
+            margin: 20px 0 60px;
+        }
+
+        .marquee-inner {
+            display: inline-block;
+            animation: marquee 24s linear infinite;
+        }
+
+        @keyframes marquee {
+            from { transform: translateX(0); }
+            to { transform: translateX(-50%); }
+        }
+
+        /* Inhoud */
+
+        .content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8vw;
+            max-width: 1000px;
+            margin: 0 auto 100px;
+            width: 100%;
+        }
+
+        .section-label {
+            font-family: monospace;
+            font-size: 11px;
+            margin-bottom: 18px;
+        }
+
+        .text-block h2 {
+            font-size: clamp(28px, 5vw, 54px);
+            line-height: 0.95;
+            letter-spacing: -0.06em;
+            margin: 0 0 24px;
+        }
+
+        .text-block p {
+            font-size: 15px;
+            line-height: 1.6;
+            max-width: 390px;
+        }
+
+        .big-symbol {
+            font-size: clamp(90px, 15vw, 180px);
+            text-align: center;
+            align-self: center;
+            animation: wobble 5s ease-in-out infinite;
+        }
+
+        /* Absurd statement */
+
+        .statement {
+            text-align: center;
+            padding: 70px 10px 100px;
+        }
+
+        .statement p {
+            font-size: clamp(25px, 6vw, 72px);
+            font-weight: 900;
+            line-height: 0.95;
+            letter-spacing: -0.07em;
+            max-width: 900px;
+            margin: auto;
+        }
+
+        .statement small {
+            display: block;
+            font-family: monospace;
+            font-size: 11px;
+            margin-top: 30px;
+        }
+
+        /* Onderkant */
+
+        footer {
+            margin-top: auto;
+            border-top: 1px solid black;
+            padding: 16px 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-family: monospace;
+            font-size: 11px;
+            gap: 20px;
+        }
+
+        .back {
+            color: black;
+            text-decoration: none;
+            border: 1px solid black;
+            padding: 12px 18px;
+            transition: 0.2s;
+        }
+
+        .back:hover {
+            background: black;
+            color: white;
+        }
+
+        /* Mobiel */
+
+        @media (max-width: 650px) {
+            main {
+                padding: 16px;
+            }
+
+            .intro {
+                padding: 12vh 0 8vh;
+            }
+
+            .floating-cow {
+                right: 5%;
+                top: 5%;
+            }
+
+            h1 span:last-child {
+                margin-left: 5vw;
+            }
+
+            .content {
+                grid-template-columns: 1fr;
+                gap: 35px;
+            }
+
+            .big-symbol {
+                padding: 20px;
+            }
+
+            footer {
+                flex-wrap: wrap;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="background" id="background"></div>
+
+<main>
+
+    <header class="topbar">
+        <span>GELEGENHEIDSDUO®</span>
+        <span class="status">
+            <span class="dot"></span>
+            <span>INFORMATIE IS BESCHIKBAAR</span>
+        </span>
+    </header>
+
+    <section class="intro">
+        <div class="kicker">DOCUMENT 001 / OVER ONS / ONGEVEER</div>
+
+        <h1>
+            <span>WIE</span>
+            <span>ZIJN</span>
+            <span>WIJ?</span>
+        </h1>
+
+        <div class="floating-cow">🐄</div>
+
+        <p class="subtitle">
+            Een gelegenheidsduo. Geen vaste gelegenheid.
+            Geen vaste vorm. Wel twee dingen die toevallig
+            op dezelfde plek terecht zijn gekomen.
+        </p>
+    </section>
+
+    <div class="marquee">
+        <div class="marquee-inner">
+            ✳ GEEN PLAN ✳ GEEN PANIEK ✳ WEL EEN DUO ✳
+            GEEN PLAN ✳ GEEN PANIEK ✳ WEL EEN DUO ✳
+            GEEN PLAN ✳ GEEN PANIEK ✳ WEL EEN DUO ✳
+            GEEN PLAN ✳ GEEN PANIEK ✳ WEL EEN DUO ✳
+        </div>
+    </div>
+
+    <section class="content">
+
+        <div class="text-block">
+            <div class="section-label">01 — DE SITUATIE</div>
+
+            <h2>Toevallig bij elkaar. Bewust aanwezig.</h2>
+
+            <p>
+                Soms ontstaan dingen zonder dat iemand daar
+                echt om gevraagd heeft. Een ontmoeting, een idee,
+                een samenwerking of een koe op een onverwachte plek.
+            </p>
+
+            <p>
+                Dat is ongeveer waar dit begint.
+                Wat het precies wordt, laten we nog even in het midden.
+            </p>
+        </div>
+
+        <div class="big-symbol">🥩</div>
+
+        <div class="big-symbol">🛀</div>
+
+        <div class="text-block">
+            <div class="section-label">02 — DE FILOSOFIE</div>
+
+            <h2>Niet alles hoeft ergens over te gaan.</h2>
+
+            <p>
+                We geloven in ruimte voor het onnodige,
+                het onverwachte en het licht verontrustende.
+            </p>
+
+            <p>
+                Soms is iets gewoon iets.
+                En soms is dat precies genoeg.
+            </p>
+        </div>
+
+    </section>
+
+    <section class="statement">
+        <p>
+            HET IS GEEN GROTE
+            BEDOELING.
+            HET IS EEN
+            GELEGENHEID.
+        </p>
+
+        <small>— EINDE VAN DEZE UITLEG, BEGIN VAN DE VERWARRING —</small>
+    </section>
+
+    <footer>
+        <span>© GELEGENHEIDSDUO — BESTAAT BIJ DE GRATIE VAN TOEVALLIGHEID</span>
+        <a class="back" href="index.html">← TERUG NAAR HET GEDOE</a>
+    </footer>
+
+</main>
+
+<script>
+    "use strict";
+
+    // Achtergrondtekens
+    const background = document.querySelector("#background");
+
+    const symbols = ["🐄", "🥩", "🛀", "𐂌", "⺧", "✳", "☁️"];
+
+    for (let i = 0; i < 35; i++) {
+        const symbol = document.createElement("span");
+
+        symbol.textContent =
+            symbols[Math.floor(Math.random() * symbols.length)];
+
+        symbol.style.left = Math.random() * 100 + "%";
+        symbol.style.animationDelay = Math.random() * -20 + "s";
+        symbol.style.animationDuration = (12 + Math.random() * 20) + "s";
+        symbol.style.fontSize = (9 + Math.random() * 12) + "px";
+
+        background.appendChild(symbol);
+    }
+</script>
+
+</body>
+</html>
