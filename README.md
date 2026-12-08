@@ -1,9 +1,8 @@
-hey loser 
+hey 
 
-ik heb deze aanpassingen gemaakt:
+ik heb deze aanpassingen gemaakt: inzoomen
 
-en nu wil ik dat jij dit doet:
-grapje 
+en nu wil ik dat jij dit doet: gewoon alles mooier maken
 
-moet je zelf weten
+
 
